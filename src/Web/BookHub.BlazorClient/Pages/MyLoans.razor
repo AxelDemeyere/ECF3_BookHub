@@ -1,0 +1,160 @@
+@page "/my-loans"
+
+@using BookHub.LoanService.Application.Services
+@using Microsoft.AspNetCore.Authorization
+@using LoanStatus = BookHub.Shared.DTOs.LoanStatus
+@attribute [Authorize]
+@inject ILoanService LoanService
+@inject AuthStateProvider AuthProvider
+
+<PageTitle>Mes Emprunts - BookHub</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1><i class="bi bi-collection"></i> Mes Emprunts</h1>
+        <button class="btn btn-outline-secondary btn-sm" @onclick="LoadLoans">
+            <i class="bi bi-arrow-clockwise"></i> Actualiser
+        </button>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="text-center my-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2">Chargement de vos emprunts...</p>
+        </div>
+    }
+    else if (_loans == null || !_loans.Any())
+    {
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> Vous n'avez aucun emprunt en cours. 
+            <a href="/books" class="alert-link">Parcourir le catalogue</a> pour emprunter un livre.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Titre du Livre</th>
+                        <th>Date d'emprunt</th>
+                        <th>Date de retour prévue</th>
+                        <th>Statut</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var loan in _loans)
+                    {
+                        <tr>
+                            <td><strong>@loan.BookTitle</strong></td>
+                            <td>@loan.LoanDate.ToShortDateString()</td>
+                            <td>@loan.DueDate.ToShortDateString()</td>
+                            <td>
+                                <span class="badge @GetStatusClass(loan.Status)">
+                                    @TranslateStatus(loan.Status)
+                                </span>
+                            </td>
+                            <td>
+                                @if (loan.Status == LoanStatus.Active)
+                                {
+                                    <button class="btn btn-success btn-sm" @onclick="() => ShowReturnDialog(loan)">
+                                        <i class="bi bi-box-arrow-in-left"></i> Rendre
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<ConfirmDialog @ref="_confirmDialog"
+               Title="Confirmer le retour"
+               Message="@_confirmMessage"
+               ConfirmText="Rendre le livre"
+               CancelText="Annuler"
+               ConfirmButtonClass="btn-success"
+               IconClass="bi bi-exclamation-triangle-fill text-warning"
+               ConfirmIconClass="bi bi-check-circle"
+               OnConfirm="ConfirmReturn"
+               OnCancel="CancelReturn" />
+
+@code {
+    private List<LoanDto>? _loans;
+    private bool _isLoading = true;
+    private ConfirmDialog? _confirmDialog;
+    private Guid _selectedLoanId;
+    private string _confirmMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLoans();
+    }
+
+    private async Task LoadLoans()
+    {
+        _isLoading = true;
+        try
+        {
+            if (AuthProvider.CurrentUser != null)
+            {
+                var allLoans = await LoanService.GetUserLoansAsync(AuthProvider.CurrentUser.Id);
+                _loans = allLoans.OrderByDescending(l => l.LoanDate).ToList();
+            }
+        }
+        catch (Exception)
+        {
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void ShowReturnDialog(LoanDto loan)
+    {
+        _selectedLoanId = loan.Id;
+        _confirmMessage = $"Êtes-vous sûr de vouloir rendre le livre \"{loan.BookTitle}\" ?";
+        _confirmDialog?.Show();
+    }
+
+    private async Task ConfirmReturn()
+    {
+        await ReturnBook(_selectedLoanId);
+    }
+
+    private Task CancelReturn()
+    {
+        return Task.CompletedTask;
+    }
+
+    private async Task ReturnBook(Guid loanId)
+    {
+        var result = await LoanService.ReturnLoanAsync(loanId);
+    
+        if (result != null)
+        {
+            await LoadLoans(); 
+        }
+    }
+
+    private string GetStatusClass(LoanStatus status) => status switch
+    {
+        LoanStatus.Active => "bg-primary",
+        LoanStatus.Returned => "bg-success",
+        LoanStatus.Overdue => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    private string TranslateStatus(LoanStatus status) => status switch
+    {
+        LoanStatus.Active => "En cours",
+        LoanStatus.Returned => "Rendu",
+        LoanStatus.Overdue => "En retard",
+        _ => "Inconnu"
+    };
+}

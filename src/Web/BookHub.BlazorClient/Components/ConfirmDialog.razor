@@ -1,0 +1,117 @@
+@if (IsVisible)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);" @onclick="@(() => { if (AllowBackdropClose) Cancel(); })">
+        <div class="modal-dialog modal-dialog-centered" @onclick:stopPropagation="true">
+            <div class="modal-content shadow-lg border-0">
+                <div class="modal-header border-bottom-0">
+                    <h5 class="modal-title fw-bold">
+                        @if (!string.IsNullOrEmpty(IconClass))
+                        {
+                            <i class="@IconClass me-2"></i>
+                        }
+                        @Title
+                    </h5>
+                    <button type="button" class="btn-close" @onclick="Cancel" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body py-4">
+                    <p class="mb-0">@Message</p>
+                </div>
+                <div class="modal-footer border-top-0 bg-light">
+                    <button type="button" class="btn btn-secondary" @onclick="Cancel" disabled="@IsProcessing">
+                        <i class="bi bi-x-circle me-1"></i> @CancelText
+                    </button>
+                    <button type="button" class="btn @ConfirmButtonClass" @onclick="Confirm" disabled="@IsProcessing">
+                        @if (IsProcessing)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                        }
+                        else if (!string.IsNullOrEmpty(ConfirmIconClass))
+                        {
+                            <i class="@ConfirmIconClass me-1"></i>
+                        }
+                        @ConfirmText
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string Title { get; set; } = "Confirmation";
+
+    [Parameter]
+    public string Message { get; set; } = "Êtes-vous sûr de vouloir effectuer cette action ?";
+
+    [Parameter]
+    public string ConfirmText { get; set; } = "Confirmer";
+
+    [Parameter]
+    public string CancelText { get; set; } = "Annuler";
+
+    [Parameter]
+    public string ConfirmButtonClass { get; set; } = "btn-danger";
+
+    [Parameter]
+    public string? IconClass { get; set; }
+
+    [Parameter]
+    public string? ConfirmIconClass { get; set; }
+
+    [Parameter]
+    public bool AllowBackdropClose { get; set; } = true;
+
+    [Parameter]
+    public EventCallback OnConfirm { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    public bool IsVisible { get; private set; }
+    private bool IsProcessing { get; set; }
+
+    public void Show()
+    {
+        IsVisible = true;
+        IsProcessing = false;
+        StateHasChanged();
+    }
+
+    public void Hide()
+    {
+        IsVisible = false;
+        IsProcessing = false;
+        StateHasChanged();
+    }
+
+    private async Task Confirm()
+    {
+        if (IsProcessing) return;
+        
+        IsProcessing = true;
+        StateHasChanged();
+
+        try
+        {
+            await OnConfirm.InvokeAsync();
+            Hide();
+        }
+        catch
+        {
+            IsProcessing = false;
+            StateHasChanged();
+            throw;
+        }
+    }
+
+    private async Task Cancel()
+    {
+        if (IsProcessing) return;
+        
+        Hide();
+        await OnCancel.InvokeAsync();
+    }
+}
+
+

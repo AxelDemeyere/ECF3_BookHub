@@ -1,0 +1,104 @@
+@inherits LayoutComponentBase
+@inject AuthStateProvider AuthState
+
+<div class="page">
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="/">
+                    <i class="bi bi-book"></i> BookHub
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarNav">
+                    <ul class="navbar-nav me-auto">
+                        <li class="nav-item">
+                            <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
+                                <i class="bi bi-house"></i> Accueil
+                            </NavLink>
+                        </li>
+                        <li class="nav-item">
+                            <NavLink class="nav-link" href="/books">
+                                <i class="bi bi-book"></i> Catalogue
+                            </NavLink>
+                        </li>
+                        @if (AuthState.IsAuthenticated)
+                        {
+                            <li class="nav-item">
+                                <NavLink class="nav-link" href="/my-loans">
+                                    <i class="bi bi-collection"></i> Mes Emprunts
+                                </NavLink>
+                            </li>
+                            @if (AuthState.IsAdmin || AuthState.IsLibrarian)
+                            {
+                                <li class="nav-item">
+                                    <NavLink class="nav-link" href="/admin/dashboard">
+                                        <i class="bi bi-speedometer2"></i> Administration
+                                    </NavLink>
+                                </li>
+                            }
+                        }
+                    </ul>
+                    <ul class="navbar-nav">
+                        @if (AuthState.IsAuthenticated)
+                        {
+                            <li class="nav-item">
+                                <span class="nav-link">
+                                    <i class="bi bi-person-circle"></i> @AuthState.CurrentUser?.Email
+                                </span>
+                            </li>
+                            <li class="nav-item">
+                                <button class="btn btn-outline-light" @onclick="Logout">
+                                    <i class="bi bi-box-arrow-right"></i> Déconnexion
+                                </button>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <NavLink class="nav-link" href="/login">
+                                    <i class="bi bi-box-arrow-in-right"></i> Connexion
+                                </NavLink>
+                            </li>
+                            <li class="nav-item">
+                                <NavLink class="nav-link" href="/register">
+                                    <i class="bi bi-person-plus"></i> Inscription
+                                </NavLink>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container py-4">
+        @Body
+    </main>
+
+    <footer class="bg-light py-3 mt-auto">
+        <div class="container text-center">
+            <span class="text-muted">&copy; 2024 BookHub - Bibliothèque Numérique</span>
+        </div>
+    </footer>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await AuthState.InitializeAsync();
+        
+        AuthState.OnChange += StateHasChanged;
+    }
+
+    private async Task Logout()
+    {
+        await AuthState.LogoutAsync();
+    }
+
+    public void Dispose()
+    {
+        AuthState.OnChange -= StateHasChanged;
+    }
+}

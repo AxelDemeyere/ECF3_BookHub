@@ -1,0 +1,136 @@
+@page "/admin/dashboard"
+@using BookHub.Shared.DTOs
+@using BookHub.BlazorClient.Services 
+@using BookHub.LoanService.Application.Services
+@using SharedStatus = BookHub.Shared.DTOs.LoanStatus
+
+@inject ILoanService LoanService
+
+<PageTitle>Administration - BookHub</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Tableau de bord administrateur</h1>
+    <button class="btn btn-outline-secondary btn-sm" @onclick="OnInitializedAsync">
+        <i class="bi bi-arrow-clockwise"></i> Actualiser
+    </button>
+</div>
+
+@if (isLoading)
+{
+    <div class="text-center my-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="mt-2 text-muted">Récupération des statistiques...</p>
+    </div>
+}
+else
+{
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-white bg-primary shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title opacity-75">Livres</h5>
+                    <p class="card-text display-6 fw-bold">@bookCount</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-success shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title opacity-75">Emprunts actifs</h5>
+                    <p class="card-text display-6 fw-bold">@activeLoansCount</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-danger shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title opacity-75">En retard</h5>
+                    <p class="card-text display-6 fw-bold">@overdueLoansCount</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-info shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title opacity-75">Utilisateurs</h5>
+                    <p class="card-text display-6 fw-bold">@userCount</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0 text-dark">Derniers emprunts enregistrés</h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Livre</th>
+                        <th>Utilisateur</th>
+                        <th>Échéance</th>
+                        <th>Statut</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (recentLoans == null || !recentLoans.Any())
+                    {
+                        <tr>
+                            <td colspan="4" class="text-center py-4 text-muted">Aucun emprunt récent.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var loan in recentLoans.Take(10))
+                        {
+                            <tr>
+                                <td class="fw-bold">@loan.BookTitle</td>
+                                <td>@loan.UserEmail</td>
+                                <td>@loan.DueDate.ToShortDateString()</td>
+                                <td>
+                                    <span class="badge @(loan.Status == SharedStatus.Active ? "bg-success" : "bg-warning")">
+                                        @loan.Status
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private int bookCount = 0;
+    private int activeLoansCount = 0;
+    private int overdueLoansCount = 0;
+    private int userCount = 0;
+    private bool isLoading = true;
+    private IEnumerable<LoanDto> recentLoans = new List<LoanDto>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        isLoading = true;
+        try
+        {
+            var stats = await LoanService.GetDashboardStatsAsync();
+            if (stats != null)
+            {
+                bookCount = stats.TotalBooks;
+                activeLoansCount = stats.ActiveCount; 
+                overdueLoansCount = stats.OverdueCount;
+                userCount = stats.TotalUsers;
+            }
+            recentLoans = await LoanService.GetAllLoansAsync();
+        }
+        catch (Exception)
+        {
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
